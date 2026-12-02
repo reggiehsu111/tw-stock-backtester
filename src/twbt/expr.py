@@ -332,6 +332,17 @@ def evaluate(node, sources: dict[str, pd.DataFrame]):
                 "signal. It exists for building the target of a study.", node.pos)
         args = [evaluate(a, sources) for a in node.args]
         _bind(op.fn, node.name, args, node.pos)
+        # Every operator needs at least one matrix. Catching that here turns
+        # "'int' object has no attribute 'pct_change'" -- which tells a reader
+        # nothing -- into a message that names the likely intent. The common
+        # case is muscle memory from a framework where the data is implicit and
+        # Returns(-21) needs no matrix at all.
+        if not any(isinstance(a, pd.DataFrame) for a in args):
+            raise ExprError(
+                f"{node.name} needs a matrix, and got only numbers. Data is "
+                f"explicit here -- there is no active dataset -- so write "
+                f"{node.name}(px{', ' + ', '.join(str(a) for a in args) if args else ''}).",
+                node.pos)
         try:
             result = op.fn(*args)
         except ExprError:

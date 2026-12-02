@@ -217,3 +217,22 @@ def test_matrix_first_operators_round_trip_in_the_right_order():
     assert expr.from_chain(chain) == "GrossScale(Rank(returns))"
     chain2 = expr.to_chain(expr.parse("TopN(25, Rank(returns))"))
     assert expr.from_chain(chain2) == "TopN(25, Rank(returns))"
+
+
+def test_an_operator_given_only_numbers_says_what_to_write(sources):
+    """The muscle-memory case: a framework where data is implicit.
+
+    `Returns(-21)` is valid in a vocabulary with an active dataset. Here data is
+    explicit, and the raw failure was "'int' object has no attribute
+    'pct_change'", which tells a reader nothing.
+    """
+    with pytest.raises(expr.ExprError, match="needs a matrix"):
+        expr.run("Returns(-21)", sources)
+    with pytest.raises(expr.ExprError, match=r"Returns\(px"):
+        expr.run("Returns(-21)", sources)
+
+
+def test_returns_horizon_works_through_the_expression_editor(sources):
+    got = expr.run("Returns(px, -21)", sources)
+    want = sources["px"] / sources["px"].shift(21) - 1.0
+    pd.testing.assert_frame_equal(got, want)

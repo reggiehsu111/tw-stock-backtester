@@ -306,12 +306,19 @@ def lag_sweep(sig: pd.DataFrame, px: pd.DataFrame, lags=(1, 2, 3, 5, 10),
 
 def bucket_pnl(sig: pd.DataFrame, ret: pd.DataFrame, n: int = 5,
                exec_shift: int = 1) -> dict:
-    """Equal-weighted P&L of each quantile of the signal's own cross-section.
+    """Equal-weighted long-only basket for each quantile of the signal.
 
-    Long/short construction assumes the relationship is monotone across the
-    cross-section. Often it is not: the whole effect lives in one tail, and the
-    middle buckets are noise. That is a different and much more fragile object
-    than a monotone factor, and it is invisible in the headline Sharpe.
+    Names are sorted by the signal each day and cut into ``n`` equal groups.
+    Q1 holds the LOWEST-ranked names, Qn the highest. Each basket is
+    equal-weighted, held with the same execution lag as the strategy, and
+    reported **before costs** -- these are not the book, they are a diagnostic
+    on the signal underneath it.
+
+    The question is monotonicity. A long/short construction assumes the
+    relationship runs in order across the cross-section, so Q1 should be worst
+    and Qn best. Often it does not: the whole effect sits in one tail, or the
+    middle outperforms both ends, and the headline Sharpe cannot show you that
+    because it only ever sees the difference between the extremes.
     """
     r = sig.rank(axis=1, pct=True)
     fwd = ret.shift(-exec_shift) if exec_shift else ret
@@ -323,6 +330,28 @@ def bucket_pnl(sig: pd.DataFrame, ret: pd.DataFrame, n: int = 5,
         w = w.div(w.sum(axis=1).replace(0, np.nan), axis=0)
         out[f"Q{i + 1}"] = (w * fwd).sum(axis=1).fillna(0.0).cumsum()
     return out
+
+
+def monotonicity(buckets: dict) -> float:
+    """Spearman rank correlation between quantile number and final return.
+
+    +1 means the baskets finish in perfect order, which is what a long/short
+    construction assumes. 0 means the ordering carries no information. Negative
+    means the signal points the wrong way.
+
+    Worth a number rather than an eyeball: five lines on a chart look ordered
+    far more often than they are, and the distinction between "monotone factor"
+    and "one good tail" is the difference between something that generalises and
+    something that does not.
+    """
+    finals = [float(v.iloc[-1]) for v in buckets.values() if len(v)]
+    if len(finals) < 3:
+        return float("nan")
+    order = np.arange(1, len(finals) + 1)
+    rank_f = pd.Series(finals).rank().to_numpy()
+    if np.std(rank_f) == 0:
+        return float("nan")
+    return float(np.corrcoef(order, rank_f)[0, 1])
 
 
 def group_pnl(weights: pd.DataFrame, ret: pd.DataFrame,

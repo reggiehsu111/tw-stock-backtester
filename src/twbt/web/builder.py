@@ -76,6 +76,22 @@ class PanelState:
                    expiries=expiries)
 
 
+def _label_quintiles(bkt: dict, C) -> dict:
+    """Say which end is which. "Q1" alone does not tell you it is the low tail."""
+    if not bkt:
+        return bkt
+    keys = list(bkt)
+    out = {}
+    for i, k in enumerate(keys):
+        if i == 0:
+            out[f"{k} ({C('q_low')})"] = bkt[k]
+        elif i == len(keys) - 1:
+            out[f"{k} ({C('q_high')})"] = bkt[k]
+        else:
+            out[k] = bkt[k]
+    return out
+
+
 def _rate(value, default: float, cap: float = 0.5) -> float:
     """A cost rate from the form: a fraction, clamped, falling back to default.
 
@@ -384,8 +400,11 @@ def register(app, templates, fixture: bool = False) -> None:
                 "lag_decay": charts.lag_decay(lags, title=C("lag_decay"),
                                               ylab=C("y_cum_return"),
                                               lag_label=C("l_lag")),
-                "buckets": charts.buckets(bkt, title=C("buckets"),
-                                          ylab=C("y_cum_return")),
+                "buckets": charts.buckets(
+                    _label_quintiles(bkt, C), title=C("buckets"),
+                    ylab=C("y_cum_return"),
+                    rho=(xsim.monotonicity(bkt) if bkt else None),
+                    rho_label=C("monotone")),
                 "drawdown": charts.drawdown(res.net, title=C("drawdown"),
                                             label=C("l_drawdown"),
                                             ylab=C("y_cum_return")),

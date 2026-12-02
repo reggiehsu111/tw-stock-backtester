@@ -145,9 +145,35 @@ def ForwardFill(limit: int, mx: pd.DataFrame) -> pd.DataFrame:
     return mx.ffill(limit=limit)
 
 
-def Returns(px: pd.DataFrame) -> pd.DataFrame:
-    """Simple close-to-close return per name, as a fraction."""
-    return px.pct_change()
+def Returns(px: pd.DataFrame, i: int = -1) -> pd.DataFrame:
+    """Return over ``|i|`` periods. Negative is trailing, which is the default.
+
+    The sign convention matches the research vocabulary this borrows from:
+    ``i = -1`` is yesterday-to-today, ``i = -21`` is the trailing month. A
+    POSITIVE ``i`` would be a forward return, and this refuses it -- forward
+    returns are the thing a signal is tested against, never an input to one.
+    Build them with ``Lead``, which the expression editor also keeps out of
+    signals.
+
+    Unlike that framework's version this takes the matrix explicitly rather than
+    reading an active dataset, because nothing here has an implicit "current
+    universe". That is what lets the whole project run from a committed fixture
+    with no credentials. ``Returns(-21)`` there is ``Returns(px, -21)`` here.
+
+    No outlier clipping is applied. The reference implementation clamps to a
+    horizon-scaled band, which is a reasonable guard against bad ticks and also
+    a silent edit of the data; if you want it, ``Winsorize`` says so in the
+    pipeline where a reader can see it.
+    """
+    i = int(i)
+    if i == 0:
+        raise ValueError("Returns: i cannot be 0")
+    if i > 0:
+        raise ValueError(
+            f"Returns: i={i} is a FORWARD return, which is look-ahead inside a "
+            "signal. Use a negative i for a trailing return, or Lead() if you "
+            "are building the target of a study.")
+    return px / px.shift(-i) - 1.0
 
 
 def LogReturns(px: pd.DataFrame) -> pd.DataFrame:
@@ -434,7 +460,7 @@ ALL_OPS: dict[str, Op] = {o.name: o for o in [
     Op(InstRank, _TS, [("n", int, 60)], hint="Where today sits inside this name's OWN last n days, 0 to 1. Asks 'unusual for this stock?'"),
     Op(InstZscore, _TS, [("n", int, 60)], hint='How many of its own standard deviations today is from its own mean. Comparable across names.'),
     Op(ForwardFill, _TS, [("limit", int, 5)], hint='Carry the last value forward, at most n days. Bounded so a dead name does not become a permanent position.'),
-    Op(Returns, _TS, hint='Day-over-day percentage change. The usual starting point.'),
+    Op(Returns, _TS, [("i", int, -1)], hint='Return over |i| periods; i is negative for trailing. Returns(px) is one day, Returns(px, -21) a month. Positive i is a forward return and is refused.'),
     Op(LogReturns, _TS, hint='Log change. Adds up cleanly over time, unlike plain returns.'),
 
     Op(Rank, _XS, hint='Rank every name against the OTHER NAMES on the same day, 0 to 1. The cross-sectional workhorse.'),
@@ -474,7 +500,7 @@ ALL_OPS: dict[str, Op] = {o.name: o for o in [
 # Getting the set wrong does not raise a TypeError, because both arguments are
 # accepted positionally: TopN(mx, n) runs `if n < 1` against a DataFrame and
 # dies several frames away with "truth value is ambiguous".
-MATRIX_FIRST = {"GrossScale", "Pow"}
+MATRIX_FIRST = {"GrossScale", "Pow", "Returns"}
 
 
 def apply_op(name: str, mx: pd.DataFrame, params: dict | None = None) -> pd.DataFrame:

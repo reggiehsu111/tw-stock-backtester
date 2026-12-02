@@ -372,3 +372,22 @@ def test_trailing_statistics_share_one_min_periods_rule():
                               ("InstSum", ops.InstSum))}
     assert len(set(first.values())) == 1, f"warm-up differs: {first}"
     assert first["InstMean"] == 20 // ops.MIN_FRACTION - 1
+
+
+def test_returns_takes_a_horizon_with_the_trailing_sign_convention():
+    """Negative i is trailing, matching the vocabulary this borrows from.
+
+    Returns(px, -21) is the trailing month. The sign matters: positive would be
+    a forward return, which is the thing a signal is tested against and never
+    an input to one.
+    """
+    idx = pd.bdate_range("2024-01-02", periods=120)
+    px = pd.DataFrame({"a": np.linspace(100, 220, 120)}, index=idx)
+
+    pd.testing.assert_frame_equal(ops.Returns(px), px.pct_change())
+    pd.testing.assert_frame_equal(ops.Returns(px, -21), px / px.shift(21) - 1.0)
+
+    with pytest.raises(ValueError, match="FORWARD"):
+        ops.Returns(px, 21)
+    with pytest.raises(ValueError, match="cannot be 0"):
+        ops.Returns(px, 0)

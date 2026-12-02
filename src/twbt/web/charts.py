@@ -437,14 +437,22 @@ def lag_decay(by_lag: dict, title="Cumulative P&L by execution lag",
 
 
 def buckets(bucket_pnl: dict, title="Cumulative P&L by signal quintile",
-            ylab="cumulative return") -> str:
+            ylab="cumulative return", rho: float | None = None,
+            rho_label: str = "ordering") -> str:
     """Cross-section split into quantiles of the signal.
 
     The question is monotonicity. A signal whose top bucket makes money while
     the middle three are noise and the bottom is flat is not the monotone
     relationship the long/short construction assumes — it is one tail.
     """
-    return _simple(dict(bucket_pnl), title, ylab)
+    svg = _simple(dict(bucket_pnl), title, ylab)
+    if rho is None or not np.isfinite(rho):
+        return svg
+    # the number the chart exists to produce, stated rather than eyeballed
+    badge = (f'<text class="legend" x="{PAD_L + 6}" y="{PAD_T + 14}">'
+             f'{_esc(rho_label)} <tspan class="num">{rho:+.2f}</tspan>'
+             f'<tspan class="num"> (1.00 = perfectly ordered)</tspan></text>')
+    return svg.replace("</svg>", badge + "</svg>")
 
 
 def groups(group_pnl: dict, title="Cumulative P&L by group",
