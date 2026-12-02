@@ -170,6 +170,16 @@ class Pipeline:
                 out.append(("lsb_uncentred", {"op": before[-1]}))
         if names.count("GrossScale") > 1:
             out.append(("double_gross", {}))
+        # GrossScale immediately after LongShortBalance does nothing:
+        # LongShortBalance already leaves |weights| summing to 1.0. Worth
+        # saying, because a redundant step reads as load-bearing to whoever
+        # inherits the pipeline. It is only redundant when nothing sits in
+        # between -- TopN, for instance, discards names without rescaling the
+        # ones it keeps, and then GrossScale is doing real work.
+        for i, n in enumerate(names[1:], start=1):
+            if n == "GrossScale" and names[i - 1] == "LongShortBalance":
+                out.append(("gross_after_lsb", {}))
+                break
         return out
 
 
@@ -270,8 +280,7 @@ PRESETS: dict[str, dict] = {
     "short-term reversal": {
         "source": "returns",
         "steps": [{"op": "InstSum", "params": {"n": 5}}, {"op": "Neg"},
-                  {"op": "Rank"}, {"op": "Demean"}, {"op": "LongShortBalance"},
-                  {"op": "GrossScale"}],
+                  {"op": "Rank"}, {"op": "Demean"}, {"op": "LongShortBalance"}],
         "note": "Buy last week's losers. The best-known cross-sectional effect "
                 "in equities, and the most thoroughly killed by turnover.",
     },
@@ -279,24 +288,21 @@ PRESETS: dict[str, dict] = {
         "source": "c",
         "steps": [{"op": "Lag", "params": {"n": 21}},
                   {"op": "LogReturns"}, {"op": "InstSum", "params": {"n": 231}},
-                  {"op": "Rank"}, {"op": "Demean"}, {"op": "LongShortBalance"},
-                  {"op": "GrossScale"}],
+                  {"op": "Rank"}, {"op": "Demean"}, {"op": "LongShortBalance"}],
         "note": "Twelve-month return skipping the most recent month, which is "
                 "skipped precisely because short-term reversal lives there.",
     },
     "low volatility": {
         "source": "returns",
         "steps": [{"op": "InstStdev", "params": {"n": 60}}, {"op": "Neg"},
-                  {"op": "Rank"}, {"op": "Demean"}, {"op": "LongShortBalance"},
-                  {"op": "GrossScale"}],
+                  {"op": "Rank"}, {"op": "Demean"}, {"op": "LongShortBalance"}],
         "note": "Long the calm names, short the wild ones. Low turnover, which "
                 "in Taiwan matters more than the raw edge.",
     },
     "Amihud illiquidity": {
         "source": "amihud",
         "steps": [{"op": "InstMean", "params": {"n": 20}}, {"op": "Rank"},
-                  {"op": "Demean"}, {"op": "LongShortBalance"},
-                  {"op": "GrossScale"}],
+                  {"op": "Demean"}, {"op": "LongShortBalance"}],
         "note": "Long illiquid names. Note the irony: the premium is paid for "
                 "illiquidity, and the cost model charges you for trading it.",
     },
@@ -305,6 +311,12 @@ PRESETS: dict[str, dict] = {
         "steps": [{"op": "InstSum", "params": {"n": 5}}, {"op": "Neg"},
                   {"op": "Rank"}, {"op": "Demean"}, {"op": "LongShortBalance"},
                   {"op": "TopN", "params": {"n": 25}},
+                  # GrossScale is NOT redundant here, and is the only preset
+                  # that needs it. TopN keeps 25 names and discards the rest
+                  # without touching the weights it keeps, so the book comes
+                  # out at ~23% of intended size. Without this the strategy
+                  # would be compared against the others while risking a
+                  # quarter as much, and would look correspondingly calm.
                   {"op": "GrossScale"}],
         "note": "The same reversal in 50 names rather than 1,800. Higher mean, "
                 "much higher variance, same turnover problem.",

@@ -480,7 +480,7 @@ ALL_OPS: dict[str, Op] = {o.name: o for o in [
     Op(Finite, _EW, hint='Turn infinities into blanks. Put it after a division.'),
 
     Op(LongShortBalance, _PC, hint='Shift each day so longs and shorts are equal. The book stops being a bet on market direction.'),
-    Op(GrossScale, _PC, hint='Scale each day so the position sizes add to a constant. P&L then reflects the view, not the book size.'),
+    Op(GrossScale, _PC, hint='Scale each day so |weights| sum to 1, so P&L reflects the view and not the book size. Redundant right after LongShortBalance; needed after a step that drops names, like TopN.'),
     Op(TopN, _PC, [("n", int, 50)], hint='Keep only the n best and n worst names each day. Concentrates the book — higher mean, much higher variance.'),
 
     # Two-matrix operators. Expression editor only -- a linear chain has one

@@ -214,3 +214,37 @@ def test_every_preset_ends_with_a_portfolio_step(env, name):
     pipe = pl.Pipeline.from_json(pl.PRESETS[name])
     portfolio = {n for n, o in ops.ALL_OPS.items() if o.group == "portfolio"}
     assert pipe.steps[-1].op in portfolio, f"{name} does not produce weights"
+
+
+def test_grossscale_only_where_it_does_something():
+    """Four presets dropped GrossScale; the fifth keeps it, and must.
+
+    GrossScale after LongShortBalance is a no-op -- LongShortBalance already
+    leaves |weights| summing to 1.0. It survives in `concentrated reversal`
+    because TopN sits in between: TopN keeps 25 names and discards the rest
+    without rescaling what it keeps, leaving the book at roughly a quarter of
+    intended size. Removing it there would quietly compare a 23% book against
+    four 100% ones.
+    """
+    for name, preset in pl.PRESETS.items():
+        ops_ = [s["op"] for s in preset["steps"]]
+        if "GrossScale" not in ops_:
+            continue
+        i = ops_.index("GrossScale")
+        assert ops_[i - 1] != "LongShortBalance", (
+            f"{name}: GrossScale directly after LongShortBalance is a no-op")
+
+
+def test_a_redundant_grossscale_is_reported():
+    pipe = pl.Pipeline.from_json({"source": "returns", "steps": [
+        {"op": "Rank"}, {"op": "Demean"},
+        {"op": "LongShortBalance"}, {"op": "GrossScale"}]})
+    assert ("gross_after_lsb", {}) in pipe.warnings()
+
+
+def test_grossscale_after_topn_is_not_reported():
+    """The same two operators, one step apart, and now it is load-bearing."""
+    pipe = pl.Pipeline.from_json({"source": "returns", "steps": [
+        {"op": "Rank"}, {"op": "Demean"}, {"op": "LongShortBalance"},
+        {"op": "TopN", "params": {"n": 25}}, {"op": "GrossScale"}]})
+    assert not any(k == "gross_after_lsb" for k, _ in pipe.warnings())

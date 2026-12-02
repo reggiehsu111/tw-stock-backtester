@@ -273,6 +273,8 @@ VERDICT: dict[str, dict[str, str]] = {
                      "zh": "沒有部位建構步驟（LongShortBalance / GrossScale / TopN）。引擎仍會自行標準化，但得到的部位不是你指定的那個。"},
     "rank_demean":  {"en": "Demean after Rank re-centres an already-uniform distribution, which mostly just shifts it by 0.5.",
                      "zh": "在 Rank 之後再 Demean，等於把已經均勻的分布再置中，實際上只是平移 0.5。"},
+    "gross_after_lsb": {"en": "GrossScale right after LongShortBalance does nothing — LongShortBalance already leaves gross at 1.0. It earns its place after a step that drops names, such as TopN.",
+                        "zh": "GrossScale 緊接在 LongShortBalance 之後不會有任何作用 — LongShortBalance 已經把總曝險固定在 1.0。只有在會丟棄標的的步驟（例如 TopN）之後才需要它。"},
     "lsb_uncentred": {"en": "LongShortBalance follows {op}, which is never negative, so there is nothing to short — this is a long-only book with net +0.5. Insert Demean before it.",
                       "zh": "LongShortBalance 接在 {op} 之後，而 {op} 不會產生負值，等於沒有空方——這是淨多 +0.5 的純多單部位。請在之前加入 Demean。"},
     "double_gross": {"en": "GrossScale more than once: all but the last are discarded.",
@@ -315,7 +317,7 @@ OP_HINT_ZH: dict[str, str] = {
     "Or": "任一輸入非零時為 1。",
     "Mask": "只在第二個矩陣非零的地方保留第一個矩陣，其餘留空。",
     "LongShortBalance": "每天調整讓多空兩邊相等，部位就不再是對市場方向的押注。",
-    "GrossScale": "每天縮放讓部位總和固定，損益才反映觀點而非部位大小。",
+    "GrossScale": "每天縮放讓 |權重| 總和為 1，損益才反映觀點而非部位大小。緊接 LongShortBalance 之後是多餘的；在 TopN 這類會丟棄標的的步驟之後才需要。",
     "TopN": "每天只留最好和最差的各 n 檔。部位更集中——平均報酬更高，波動也更大。",
 }
 

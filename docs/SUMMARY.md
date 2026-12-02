@@ -43,7 +43,7 @@ multiple-testing bar.
 Compose 35 matrix operators as drag-and-drop blocks or as a typed expression:
 
 ```
-GrossScale(LongShortBalance(Rank(Neg(InstSum(5, Returns(c))))))
+LongShortBalance(Demean(Rank(Neg(InstSum(5, Returns(c))))))
 ```
 
 25 panels come back in about 2.6 s, including the diagnostics that answer

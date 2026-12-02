@@ -2,7 +2,7 @@
 
 This is what the code editor in the builder accepts:
 
-    GrossScale(LongShortBalance(Rank(Neg(InstSum(5, Returns(c))))))
+    LongShortBalance(Demean(Rank(Neg(InstSum(5, Returns(c))))))
     Rank(Div(Returns(c), InstStdev(20, Returns(c))))
     LongShortBalance(Rank(-InstSum(5, Returns(c)) * InstRank(60, turnover)))
 

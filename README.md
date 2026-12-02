@@ -163,7 +163,7 @@ codes the research vocabulary uses — `c` close, `o` open, `h` high, `l` low, `
 so `Returns(c, -21)` reads as "the trailing one-month return of the close":
 
 ```
-GrossScale(LongShortBalance(Rank(Neg(InstSum(5, Returns(c))))))
+LongShortBalance(Demean(Rank(Neg(InstSum(5, Returns(c))))))
 Rank(Div(Returns(c), InstStdev(20, Returns(c))))
 LongShortBalance(Rank(Returns(c) / InstStdev(20, Returns(c))))
 ```
