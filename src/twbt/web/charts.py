@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 W, H = 760, 320
-PAD_L, PAD_R, PAD_T, PAD_B = 62, 18, 16, 34
+PAD_L, PAD_R, PAD_T, PAD_B = 62, 18, 30, 34
 
 # A categorical ramp that stays distinguishable in both themes and does not rely on
 # red/green, which carry an unwanted meaning in a P&L chart.
@@ -130,18 +130,24 @@ def _path(xs, ys, x: Scale, y: Scale) -> str:
 
 
 def _svg(body: str, title: str, desc: str = "") -> str:
+    # The title is drawn, not just announced. It used to live only in the SVG's
+    # <title> element -- a hover tooltip and nothing on screen -- so every
+    # subplot looked unlabelled and the only visible text was a long caption
+    # below. Now it is a heading inside the frame, and the captions are gone.
+    heading = (f'<text class="ctitle" x="{PAD_L}" y="18">{_esc(title)}</text>'
+               if title else "")
     return (f'<svg viewBox="0 0 {W} {H}" role="img" '
             f'aria-label="{_esc(title)}" preserveAspectRatio="xMidYMid meet">'
             f'<title>{_esc(title)}</title>'
             + (f'<desc>{_esc(desc)}</desc>' if desc else "")
-            + body + '</svg>')
+            + heading + body + '</svg>')
 
 
 def empty(message: str) -> str:
     """A placeholder that says why there is nothing to draw."""
     return _svg(
         f'<text class="empty" x="{W/2}" y="{H/2}" text-anchor="middle">'
-        f'{_esc(message)}</text>', message)
+        f'{_esc(message)}</text>', "")
 
 
 # --------------------------------------------------------------------------- #
