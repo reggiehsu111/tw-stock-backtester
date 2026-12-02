@@ -56,9 +56,6 @@ class PanelState:
             px=mats["close"], vol=mats.get("volume"), amount=mats.get("turnover"),
             high=mats.get("high"), low=mats.get("low"),
             shares_out=mats.get("shares_out"))
-        # `px` is the conventional name for the price matrix in this vocabulary,
-        # and every example uses it; alias rather than rename so both work
-        sources["px"] = sources["close"]
         # futures settlement moves the cash market too, so the equity book is
         # worth studying around it; absent futures data this is simply None
         expiries = None

@@ -82,8 +82,12 @@
       <div id="codestatus" class="codestatus"></div>
       <details class="refbox">
         <summary>{{ T('what_you_write') }}</summary>
-        <p class="hint">{{ T('sources_are') }}: {% for k in sources %}<code>{{ k }}</code>{% if not loop.last %}, {% endif %}{% endfor %}
-        — plus <code>px</code> for close.</p>
+        <p class="hint">{{ T('sources_are') }}:</p>
+        <table class="srctable"><tbody>
+        {% for key, desc in sources.items() %}
+          <tr><td><code>{{ key }}</code></td><td>{{ desc }}</td></tr>
+        {% endfor %}
+        </tbody></table>
         <p class="hint">{{ T('arith_note') }}</p>
         <div class="opref">
         {% for op in all_ops %}{% if not op.lookahead %}

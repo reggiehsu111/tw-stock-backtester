@@ -110,6 +110,10 @@ download from their website, no account required:
 | `large_trader` | 大額交易人 — top-5 / top-10 trader open interest | `3/largeTraderFutDown` | back to 2016 at least |
 | `equities` | TWSE 上市 + TPEX 上櫃 daily OHLCV, ~1,850 ordinary shares | `MI_INDEX`, `afterTrading/otc` | years, one request per venue per day |
 
+Prices are the **traded close, unadjusted** for dividends and rights — there is no public
+ex-date series in what this fetches, so returns include the mechanical ex-date drop. See
+the known-limitations note in [`docs/SUMMARY.md`](docs/SUMMARY.md).
+
 `three_majors` is the binding constraint: TAIFEX serves only a rolling three-year window
 for it, so any strategy using institutional positioning is limited to that span no matter
 what `--start` you pass. The fetcher reads the available window from the query form at

@@ -99,6 +99,20 @@ it is fetched one session at a time, about 35 minutes for three years. Progress
 is checkpointed. **You do not need to run it:** the committed fixture holds the
 same three years and `--fixture` serves everything offline.
 
+**Prices are the traded close, not adjusted for dividends or rights.** TWSE 收盤價
+and TPEX 收盤 are what printed on the day. A return computed from them therefore
+includes the mechanical ex-date drop as though it were a price move: in Taiwan,
+dividends are concentrated in July to September and yields run 3-4%, so an
+affected name carries a one-day artificial negative.
+
+What that does to a cross-sectional signal is not something this project
+measures. A crude check — counting names falling more than 3% per month — came
+back at 1.07x for July-September against the rest of the year, which is well
+inside ordinary volatility and settles nothing either way. A proper adjustment
+needs an ex-date and dividend series, which is the single most valuable data
+source this project does not have. Short-horizon reversal signals are the ones
+most exposed, since a mechanical one-day drop is exactly the shape they trade.
+
 **Equity shares-outstanding is TPEX-only.** The size factor falls back to price
 where share counts are missing, which is most TWSE names.
 

@@ -38,8 +38,13 @@ from . import ops, xcosts, xsim
 # Source matrices the builder offers, by key. Every one is a wide matrix on the
 # same index and columns, derived in equities_panel.build.
 SOURCES = {
-    "close": "adjusted close price",
-    "returns": "daily return",
+    # `close` is the TRADED close from TWSE 收盤價 / TPEX 收盤. It is NOT
+    # adjusted for dividends or rights, so a return computed from it includes
+    # the mechanical ex-date drop as though it were a price move. See the
+    # known-limitations note in docs/SUMMARY.md.
+    "close": "close price as traded — NOT dividend-adjusted",
+    "px": "alias for close; the usual name for the price matrix",
+    "returns": "one-day return from close",
     "volume": "shares traded",
     "turnover": "traded value in NT$",
     "amihud": "illiquidity: |return| / turnover",
@@ -143,6 +148,9 @@ def build_sources(px: pd.DataFrame, vol: pd.DataFrame | None = None,
                   shares_out: pd.DataFrame | None = None) -> dict[str, pd.DataFrame]:
     """Assemble the source matrices the builder can start from."""
     out: dict[str, pd.DataFrame] = {"close": px, "returns": px.pct_change()}
+    # Every example writes `px`. Aliasing here rather than in the web layer
+    # keeps the two pages, the CLI and the tests looking at the same thing.
+    out["px"] = out["close"]
     if vol is not None:
         out["volume"] = vol
     if amount is not None:
