@@ -324,6 +324,10 @@ button.linkish { margin-left: auto; border: 0; background: none; cursor: pointer
 .srctable { font-size: 12px; margin: 6px 0 10px; }
 .srctable td { padding: 2px 8px 2px 0; border: 0; text-align: left; }
 .srctable td:first-child { width: 86px; }
+/* a field named on purpose and deliberately not provided. Struck through so a
+   reader scanning the table reads it as absent rather than as one more option */
+.srctable .absent code { text-decoration: line-through; opacity: .55; }
+.srctable .absent td { color: var(--ink-soft); }
 
 nav.tabs { display: flex; gap: 14px; margin-left: auto; font-size: 13.5px; }
 nav.tabs a { color: var(--ink-soft); text-decoration: none; }
