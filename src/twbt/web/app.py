@@ -15,6 +15,8 @@ import pickle
 from pathlib import Path
 
 import numpy as np
+import hashlib
+
 import pandas as pd
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
@@ -27,6 +29,33 @@ from . import builder, charts, futures
 RESULTS_DIR = Path(__file__).resolve().parents[3] / "data" / "results"
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 STATIC_DIR = Path(__file__).parent / "static"
+
+
+def asset(name: str) -> str:
+    """A static URL stamped with a hash of the file's current contents.
+
+    The stamp used to be written by hand (`builder.js?v=3`) and was therefore
+    only correct until someone forgot. It went three commits stale, so every
+    browser that had loaded the page before kept running JS that predated the
+    field-code rename -- the server was serving the new HTML and the client was
+    running the old script against it, which looks like the site being broken
+    rather than like a cache.
+
+    Hashing the file removes the step a human has to remember. Cheap enough to
+    do per render: these files are a few tens of KB, and the page they are on
+    runs a backtest.
+    """
+    path = STATIC_DIR / name
+    try:
+        stamp = hashlib.md5(path.read_bytes()).hexdigest()[:8]  # noqa: S324
+    except OSError:
+        # A missing file is the mount's problem to report; serve the plain URL
+        # rather than failing the whole page render over a cache-busting query.
+        return f"static/{name}"
+    return f"static/{name}?v={stamp}"
+
+
+TEMPLATES.env.globals["asset"] = asset
 
 
 def _load_all() -> dict:

@@ -199,7 +199,17 @@ class Parser:
         if t and t.text == "-":
             self._eat()
             self._count(t.pos)
-            return Neg(self.factor(depth + 1), t.pos)
+            inner = self.factor(depth + 1)
+            # Fold the minus into a numeric literal instead of wrapping it.
+            # `-21` as Neg(Num(21)) evaluates correctly but is not a Num, and
+            # `to_chain` counts every non-Num argument as a matrix input -- so
+            # `RawReturns(c, -21)` looked like two matrices, refused to
+            # linearise, and the block canvas came up empty while the code tab
+            # held a valid expression. Negative windows only became ordinary
+            # with Returns(c, -21), which is why this surfaced late.
+            if isinstance(inner, Num):
+                return Num(-inner.value, t.pos)
+            return Neg(inner, t.pos)
         return self.atom(depth + 1)
 
     def atom(self, depth: int):

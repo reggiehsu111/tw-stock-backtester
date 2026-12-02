@@ -290,3 +290,30 @@ def test_adj_c_explains_why_it_is_absent(sources):
         assert "not available" in msg
         assert "dividend" in msg
         assert "did you mean" not in msg
+
+
+def test_a_negative_window_still_linearises_to_blocks():
+    """`-21` must be a literal, not Neg(Num(21)).
+
+    to_chain counts every non-Num argument as a matrix input, so a wrapped
+    minus made `RawReturns(c, -21)` look like two matrices. The chain came
+    back None, the block canvas rendered empty, and the page ran the bare
+    source while the code tab held a perfectly valid expression.
+    """
+    ch = expr.to_chain(expr.parse("RawReturns(c, -21)"))
+    assert ch is not None
+    assert ch.source == "c"
+    assert ch.steps == [{"op": "RawReturns", "params": {"i": -21}}]
+
+
+def test_folding_the_minus_does_not_touch_anything_else():
+    assert isinstance(expr.parse("-c"), expr.Neg)          # matrix negation
+    assert isinstance(expr.parse("5 - 3"), expr.BinOp)     # subtraction
+    assert expr.parse("-21").value == -21
+
+
+def test_the_default_example_is_drawable_on_the_canvas():
+    """The landing example must round-trip to blocks, or the page opens empty."""
+    from twbt.web.builder import EXAMPLE
+    ch = expr.to_chain(expr.parse(EXAMPLE["expression"]))
+    assert ch is not None, f"{EXAMPLE['name']} does not linearise"
