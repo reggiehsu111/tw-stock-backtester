@@ -179,6 +179,22 @@ def Returns(prices: pd.DataFrame, i: int = -1) -> pd.DataFrame:
     return prices / prices.shift(-i) - 1.0
 
 
+def RawReturns(prices: pd.DataFrame, i: int = -1) -> pd.DataFrame:
+    """Unadjusted close-to-close return over ``|i|`` periods, negative is trailing.
+
+    Identical arithmetic to ``Returns``, under the name that says what the data
+    actually is. In the reference framework ``Returns`` reads an ADJUSTED close
+    and ``RawReturns`` reads the traded one; here every price matrix is the
+    traded close, so every return this project can compute is a raw return.
+    Spelling it out stops ``Returns(c, -21)`` being read as the total-return
+    series it is not -- on an ex-date it carries the mechanical payout drop as
+    though it were a price move.
+
+    ``Returns`` stays as the familiar spelling and is the same function.
+    """
+    return Returns(prices, i)
+
+
 def LogReturns(px: pd.DataFrame) -> pd.DataFrame:
     """Log close-to-close return per name. Additive across time, unlike Returns.
 
@@ -464,6 +480,7 @@ ALL_OPS: dict[str, Op] = {o.name: o for o in [
     Op(InstZscore, _TS, [("n", int, 60)], hint='How many of its own standard deviations today is from its own mean. Comparable across names.'),
     Op(ForwardFill, _TS, [("limit", int, 5)], hint='Carry the last value forward, at most n days. Bounded so a dead name does not become a permanent position.'),
     Op(Returns, _TS, [("i", int, -1)], hint='Return over |i| periods; i is negative for trailing. Returns(c) is one day, Returns(c, -21) a month. Positive i is a forward return and is refused.'),
+    Op(RawReturns, _TS, [("i", int, -1)], hint='Same as Returns, named for what the data is: the close here is unadjusted, so an ex-date shows the payout drop as a price move. RawReturns(c, -21) is the trailing month.'),
     Op(LogReturns, _TS, hint='Log change. Adds up cleanly over time, unlike plain returns.'),
 
     Op(Rank, _XS, hint='Rank every name against the OTHER NAMES on the same day, 0 to 1. The cross-sectional workhorse.'),
@@ -503,7 +520,7 @@ ALL_OPS: dict[str, Op] = {o.name: o for o in [
 # Getting the set wrong does not raise a TypeError, because both arguments are
 # accepted positionally: TopN(mx, n) runs `if n < 1` against a DataFrame and
 # dies several frames away with "truth value is ambiguous".
-MATRIX_FIRST = {"GrossScale", "Pow", "Returns"}
+MATRIX_FIRST = {"GrossScale", "Pow", "Returns", "RawReturns"}
 
 
 def apply_op(name: str, mx: pd.DataFrame, params: dict | None = None) -> pd.DataFrame:

@@ -146,8 +146,18 @@ class Pipeline:
         # one that still needs translating is the derived return.
         expr = "Returns(c)" if self.source == "returns" else self.source
         for s in self.steps:
-            args = ", ".join(str(v) for v in s.params.values())
-            expr = f"{s.op}({args}, {expr})" if args else f"{s.op}({expr})"
+            args = [str(v) for v in s.params.values()]
+            if not args:
+                expr = f"{s.op}({expr})"
+            elif s.op in ops.MATRIX_FIRST:
+                # Returns/RawReturns/Pow/GrossScale take the matrix first, and
+                # this used to print every operator args-first -- so a dropped
+                # Returns block rendered as `Returns(-1, c)`, the reverse of
+                # what the same pipeline actually ran. The browser built the
+                # right string, so the two disagreed only in what was shown.
+                expr = f"{s.op}({expr}, {', '.join(args)})"
+            else:
+                expr = f"{s.op}({', '.join(args)}, {expr})"
         return expr
 
     def warnings(self) -> list[str]:

@@ -57,7 +57,7 @@
 
   /* ---------------- expression from blocks ---------------- */
 
-  var MATRIX_FIRST = { GrossScale: 1, Pow: 1, Returns: 1 };
+  var MATRIX_FIRST = { GrossScale: 1, Pow: 1, Returns: 1, RawReturns: 1 };
 
   function chainExpression() {
     var src = $('source').value;

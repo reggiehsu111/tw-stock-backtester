@@ -248,3 +248,17 @@ def test_grossscale_after_topn_is_not_reported():
         {"op": "Rank"}, {"op": "Demean"}, {"op": "LongShortBalance"},
         {"op": "TopN", "params": {"n": 25}}, {"op": "GrossScale"}]})
     assert not any(k == "gross_after_lsb" for k, _ in pipe.warnings())
+
+
+def test_matrix_first_operators_print_in_the_order_they_run():
+    """`expression()` used to print every operator args-first.
+
+    A dropped Returns block therefore rendered as `Returns(-1, c)` while the
+    same pipeline ran `Returns(c, -1)`. The shown expression is advertised as
+    something you can paste into a script, so a reversed one is worse than no
+    expression at all.
+    """
+    for op in ("Returns", "RawReturns"):
+        e = pl.Pipeline.from_json(
+            {"source": "c", "steps": [{"op": op, "params": {"i": -21}}]}).expression()
+        assert e == f"{op}(c, -21)", e

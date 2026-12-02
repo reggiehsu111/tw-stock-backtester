@@ -30,10 +30,10 @@ from . import charts
 # a syntax demonstration, so the first thing a visitor sees is a result with a
 # verdict attached -- including the fact that it loses money after costs.
 EXAMPLE = {
-    "name": "12-1 momentum",
-    "expression": ("LongShortBalance(Demean(Rank(\n"
-                   "    InstSum(231, LogReturns(Lag(21, c)))\n"
-                   ")))"),
+    "name": "1-month reversal",
+    "expression": ("LongShortBalance(Demean(Rank(Neg(\n"
+                   "    RawReturns(c, -21)\n"
+                   "))))"),
 }
 
 
