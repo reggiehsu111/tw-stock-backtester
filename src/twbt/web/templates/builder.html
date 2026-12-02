@@ -142,9 +142,13 @@
       <label class="check"><input type="checkbox" id="day_trade">
         {{ T('day_trade') }}</label>
       <label>{{ T('event_set') }}
+        {# With exactly one event file available, defaulting to "—" leaves a
+           panel titled "CAAR around your events" blank on arrival, which reads
+           as a broken chart rather than as an unmade choice. Preselect it. #}
         <select id="event_set" class="ctl">
-          <option value="">—</option>
-          {% for e in event_sets %}<option value="{{ e }}">{{ e }}</option>{% endfor %}
+          <option value="" {% if event_sets|length != 1 %}selected{% endif %}>—</option>
+          {% for e in event_sets %}<option value="{{ e }}"
+            {% if event_sets|length == 1 %}selected{% endif %}>{{ e }}</option>{% endfor %}
         </select>
       </label>
     </div>
