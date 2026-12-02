@@ -366,6 +366,25 @@ SOURCE_ABSENT = {
 }
 
 
+CB_SOURCE_DESC = {
+    "cb_listing":      {"en": "CB first-quote day = 1 (NaN else). ForwardFill for a post-listing window.",
+                        "zh": "可轉債上櫃首日 = 1（其餘為 NaN）。用 ForwardFill 取上市後視窗。"},
+    "cb_delisting":    {"en": "CB last-quote day = 1 (maturity / full conversion / call).",
+                        "zh": "可轉債最後交易日 = 1（到期／全數轉換／贖回）。"},
+    "cb_conversion":   {"en": "Share-count change from conversion = 1 (effective date).",
+                        "zh": "轉換造成股數變動當日 = 1（生效日）。"},
+    "cb_auction_bid":  {"en": "CB auction bidding opens = 1 (ANNOUNCEMENT date).",
+                        "zh": "可轉債競價拍賣投標開始 = 1（公告日）。"},
+    "cb_auction_allot":{"en": "CB auction allotment = 1 (effective date).",
+                        "zh": "可轉債競價拍賣撥券 = 1（生效日）。"},
+}
+
+
+def cb_source_desc(key: str, lang: str = "en") -> str:
+    e = CB_SOURCE_DESC.get(key)
+    return e.get(lang, e["en"]) if e else key.replace("_", " ")
+
+
 def source_desc(key: str, lang: str = "en") -> str:
     """Translated description for a source, falling back to the raw text."""
     from twbt import pipeline as pl

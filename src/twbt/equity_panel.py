@@ -77,7 +77,50 @@ def build(root=None, fixture: bool = False,
                                        values="board", aggfunc="last")
                         .reindex(index=ref.index, columns=ref.columns))
 
+    # CB event indicators, when a local cb_events dataset is present (it never
+    # is in the committed fixture). One matrix per event type: 1.0 on the first
+    # trading day on or after the event for that underlying, NaN everywhere
+    # else, so `ForwardFill(21, cb_conversion)` is a 21-session post-event
+    # window and `GrossScale(ForwardFill(21, cb_listing))` an equal-weight
+    # basket of names inside it.
+    try:
+        ev = cache.load("cb_events", **kw)
+    except FileNotFoundError:
+        ev = None
+    if ev is not None and len(ev):
+        out.update(cb_event_matrices(ev, ref.index, ref.columns))
+
     out["_coverage"] = coverage(df)
+    return out
+
+
+def cb_event_matrices(ev: pd.DataFrame, index: pd.DatetimeIndex,
+                      columns) -> dict[str, pd.DataFrame]:
+    """One indicator matrix per CB event type, aligned to the equity panel.
+
+    The event is snapped to the first trading day on or after its date, so a
+    filing on a weekend lands on the next session rather than vanishing. The
+    off-event cells are NaN, not 0, which is what lets ForwardFill carry a 1
+    forward for a fixed window and lets Rank/Demean ignore the names with no
+    event.
+    """
+    idx = pd.DatetimeIndex(index)
+    colpos = {c: i for i, c in enumerate(columns)}
+    ev = ev.copy()
+    ev["date"] = pd.to_datetime(ev["date"])
+    ev["ticker"] = ev["ticker"].astype(str)
+    snap = idx.searchsorted(ev["date"].to_numpy(), side="left")
+    ev = ev.assign(_row=snap)
+    ev = ev[(ev["_row"] >= 0) & (ev["_row"] < len(idx))]
+    out: dict[str, pd.DataFrame] = {}
+    import numpy as np
+    for etype, sub in ev.groupby("event"):
+        m = np.full((len(idx), len(columns)), np.nan)
+        for row, tk in zip(sub["_row"].to_numpy(), sub["ticker"]):
+            j = colpos.get(tk)
+            if j is not None:
+                m[row, j] = 1.0
+        out[str(etype)] = pd.DataFrame(m, index=idx, columns=columns)
     return out
 
 

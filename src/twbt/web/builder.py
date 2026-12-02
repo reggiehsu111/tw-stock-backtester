@@ -56,6 +56,10 @@ class PanelState:
             px=mats["close"], vol=mats.get("volume"), amount=mats.get("turnover"),
             high=mats.get("high"), low=mats.get("low"),
             shares_out=mats.get("shares_out"), open_=mats.get("open"))
+        # CB event indicators (present only with a local cb_events dataset)
+        for k, v in mats.items():
+            if k.startswith("cb_"):
+                sources[k] = v
         # futures settlement moves the cash market too, so the equity book is
         # worth studying around it; absent futures data this is simply None
         expiries = None
@@ -71,6 +75,18 @@ class PanelState:
                    info=equity_panel.describe(mats, univ),
                    factors=equity_panel.factor_matrices(mats),
                    expiries=expiries)
+
+
+def _source_desc(p, lang: str) -> dict:
+    """Source labels for the palette and reference, including any CB indicators
+    the loaded panel carries. Falls back to the static set when the panel failed
+    to load, so the page still renders."""
+    out = dict(i18n.sources_for(lang))
+    if p is not None:
+        for k in p.sources:
+            if k.startswith("cb_") and k not in out:
+                out[k] = i18n.cb_source_desc(k, lang)
+    return out
 
 
 def _label_quintiles(bkt: dict, C) -> dict:
@@ -175,7 +191,7 @@ def register(app, templates, fixture: bool = False) -> None:
             # operators; the code editor gets the full registry
             "catalogue": cat,
             "all_ops": every,
-            "sources": i18n.sources_for(lang),
+            "sources": _source_desc(p if err is None else None, lang),
             "absent": i18n.absent_for(lang),
             "presets": pl.PRESETS,
             "event_sets": ev.available_events(),
