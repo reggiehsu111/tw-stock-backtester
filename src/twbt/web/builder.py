@@ -32,7 +32,7 @@ from . import charts
 EXAMPLE = {
     "name": "12-1 momentum",
     "expression": ("GrossScale(LongShortBalance(Demean(Rank(\n"
-                   "    InstSum(231, LogReturns(Lag(21, px)))\n"
+                   "    InstSum(231, LogReturns(Lag(21, c)))\n"
                    "))))"),
 }
 
@@ -55,7 +55,7 @@ class PanelState:
         sources = pl.build_sources(
             px=mats["close"], vol=mats.get("volume"), amount=mats.get("turnover"),
             high=mats.get("high"), low=mats.get("low"),
-            shares_out=mats.get("shares_out"))
+            shares_out=mats.get("shares_out"), open_=mats.get("open"))
         # futures settlement moves the cash market too, so the equity book is
         # worth studying around it; absent futures data this is simply None
         expiries = None
@@ -175,7 +175,8 @@ def register(app, templates, fixture: bool = False) -> None:
             # operators; the code editor gets the full registry
             "catalogue": cat,
             "all_ops": every,
-            "sources": pl.SOURCES,
+            "sources": i18n.sources_for(lang),
+            "absent": i18n.absent_for(lang),
             "presets": pl.PRESETS,
             "event_sets": ev.available_events(),
             "info": info,
@@ -211,7 +212,7 @@ def register(app, templates, fixture: bool = False) -> None:
             node = ex.parse(src)
             # names and arity too: parsing alone would call Rnk(returns) valid
             ex.validate(node, set(panel().sources) if state["panel"] is not None
-                        else set(pl.SOURCES) | {"px"})
+                        else set(pl.SOURCES) | set(pl.SOURCE_ALIASES))
         except ex.ExprError as exc:
             return JSONResponse({"ok": False, "error": str(exc), "pos": exc.pos})
         except Exception as exc:                        # noqa: BLE001

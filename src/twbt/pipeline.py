@@ -2,7 +2,7 @@
 
 The interactive builder posts a pipeline as JSON:
 
-    {"source": "close",
+    {"source": "c",
      "steps": [{"op": "Returns"},
                {"op": "InstRank", "params": {"n": 20}},
                {"op": "Demean"},
@@ -37,19 +37,45 @@ from . import ops, xcosts, xsim
 
 # Source matrices the builder offers, by key. Every one is a wide matrix on the
 # same index and columns, derived in equities_panel.build.
+# Short field codes, matching the research vocabulary: o h l c v. A price
+# matrix is referred to by what it is, not by an opaque alias -- `Returns(c)`
+# says "returns of the close" where `Returns(px)` said nothing.
 SOURCES = {
-    # `close` is the TRADED close from TWSE 收盤價 / TPEX 收盤. It is NOT
-    # adjusted for dividends or rights, so a return computed from it includes
-    # the mechanical ex-date drop as though it were a price move. See the
-    # known-limitations note in docs/SUMMARY.md.
-    "close": "close price as traded — NOT dividend-adjusted",
-    "px": "alias for close; the usual name for the price matrix",
-    "returns": "one-day return from close",
-    "volume": "shares traded",
+    "c": "close price, as traded — NOT dividend-adjusted",
+    "o": "open price",
+    "h": "high price",
+    "l": "low price",
+    "v": "volume, in shares",
     "turnover": "traded value in NT$",
+    "returns": "one-day return of the close",
     "amihud": "illiquidity: |return| / turnover",
     "high_low": "daily range as a fraction of close",
     "shares_out": "shares outstanding (TPEX names only)",
+}
+
+# Still resolvable so older expressions keep working, but kept out of the
+# visible list: these say less than the short codes do.
+SOURCE_ALIASES = {
+    "px": "c",
+    "close": "c",
+    "open": "o",
+    "high": "h",
+    "low": "l",
+    "volume": "v",
+}
+
+# Named so the error can explain itself. Asking for an adjusted close is a
+# reasonable thing to do and the answer is not "unknown name" -- it is that
+# this project has no dividend or ex-date series, so no adjusted series can be
+# built. Silently aliasing it to the unadjusted close would be worse than `px`
+# ever was.
+SOURCES_UNAVAILABLE = {
+    "adj_c": "adjusted close — needs a dividend and ex-date series, which this "
+             "project does not fetch. `c` is the traded close and includes the "
+             "mechanical ex-date drop. See docs/SUMMARY.md.",
+    "adj_close": "adjusted close — needs a dividend and ex-date series, which "
+                 "this project does not fetch. `c` is the traded close and "
+                 "includes the mechanical ex-date drop. See docs/SUMMARY.md.",
 }
 
 MAX_STEPS = 24
@@ -79,6 +105,10 @@ class Pipeline:
     @classmethod
     def from_json(cls, payload: dict) -> Pipeline:
         src = str(payload.get("source", "returns"))
+        # A saved pipeline or a hand-written JSON may still spell the close
+        # "close" or "px". Normalise rather than reject: the rename is a change
+        # of vocabulary, not of data.
+        src = SOURCE_ALIASES.get(src, src)
         if src not in SOURCES:
             raise PipelineError(f"unknown source {src!r}; "
                                 f"choose from {sorted(SOURCES)}")
@@ -111,8 +141,10 @@ class Pipeline:
         Shown in the UI so what you built is also something you could paste into
         a script -- the page is a way to write code, not a replacement for it.
         """
-        expr = {"close": "px", "returns": "Returns(px)"}.get(
-            self.source, f"{self.source}")
+        # Every source is now spelled the way the expression language spells
+        # it -- `c` is both the block's source and a valid atom -- so the only
+        # one that still needs translating is the derived return.
+        expr = "Returns(c)" if self.source == "returns" else self.source
         for s in self.steps:
             args = ", ".join(str(v) for v in s.params.values())
             expr = f"{s.op}({args}, {expr})" if args else f"{s.op}({expr})"
@@ -145,23 +177,32 @@ def build_sources(px: pd.DataFrame, vol: pd.DataFrame | None = None,
                   amount: pd.DataFrame | None = None,
                   high: pd.DataFrame | None = None,
                   low: pd.DataFrame | None = None,
-                  shares_out: pd.DataFrame | None = None) -> dict[str, pd.DataFrame]:
+                  shares_out: pd.DataFrame | None = None,
+                  open_: pd.DataFrame | None = None) -> dict[str, pd.DataFrame]:
     """Assemble the source matrices the builder can start from."""
-    out: dict[str, pd.DataFrame] = {"close": px, "returns": px.pct_change()}
-    # Every example writes `px`. Aliasing here rather than in the web layer
-    # keeps the two pages, the CLI and the tests looking at the same thing.
-    out["px"] = out["close"]
+    out: dict[str, pd.DataFrame] = {"c": px, "returns": px.pct_change()}
     if vol is not None:
-        out["volume"] = vol
+        out["v"] = vol
     if amount is not None:
         out["turnover"] = amount
         # Amihud illiquidity: how much the price moves per dollar traded. A
         # genuine, widely used factor and a good default thing to rank on.
         out["amihud"] = (px.pct_change().abs() / amount.replace(0, np.nan)) * 1e9
+    if high is not None:
+        out["h"] = high
+    if open_ is not None:
+        out["o"] = open_
     if high is not None and low is not None:
+        out["l"] = low
         out["high_low"] = (high - low) / px.where(px > 0)
     if shares_out is not None:
         out["shares_out"] = shares_out
+
+    # legacy spellings resolve to the same object, so nothing written against
+    # the old names breaks
+    for alias, target in SOURCE_ALIASES.items():
+        if target in out:
+            out.setdefault(alias, out[target])
     return out
 
 
@@ -235,7 +276,7 @@ PRESETS: dict[str, dict] = {
                 "in equities, and the most thoroughly killed by turnover.",
     },
     "12-1 momentum": {
-        "source": "close",
+        "source": "c",
         "steps": [{"op": "Lag", "params": {"n": 21}},
                   {"op": "LogReturns"}, {"op": "InstSum", "params": {"n": 231}},
                   {"op": "Rank"}, {"op": "Demean"}, {"op": "LongShortBalance"},

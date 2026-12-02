@@ -145,7 +145,7 @@ def ForwardFill(limit: int, mx: pd.DataFrame) -> pd.DataFrame:
     return mx.ffill(limit=limit)
 
 
-def Returns(px: pd.DataFrame, i: int = -1) -> pd.DataFrame:
+def Returns(prices: pd.DataFrame, i: int = -1) -> pd.DataFrame:
     """Return over ``|i|`` periods. Negative is trailing, which is the default.
 
     The sign convention matches the research vocabulary this borrows from:
@@ -155,10 +155,13 @@ def Returns(px: pd.DataFrame, i: int = -1) -> pd.DataFrame:
     Build them with ``Lead``, which the expression editor also keeps out of
     signals.
 
-    Unlike that framework's version this takes the matrix explicitly rather than
-    reading an active dataset, because nothing here has an implicit "current
-    universe". That is what lets the whole project run from a committed fixture
-    with no credentials. ``Returns(-21)`` there is ``Returns(px, -21)`` here.
+    Unlike that framework's version this takes the price matrix explicitly
+    rather than reading an active dataset, because nothing here has an implicit
+    "current universe" -- that is what lets the whole project run from a
+    committed fixture with no credentials. The matrix is named by its field, so
+    ``Returns(-21)`` there is ``Returns(c, -21)`` here: `c` is the close, and
+    `o`, `h`, `l`, `v` are the rest. There is no `adj_c`, because this project
+    fetches no dividend series; see ``pipeline.SOURCES_UNAVAILABLE``.
 
     No outlier clipping is applied. The reference implementation clamps to a
     horizon-scaled band, which is a reasonable guard against bad ticks and also
@@ -173,7 +176,7 @@ def Returns(px: pd.DataFrame, i: int = -1) -> pd.DataFrame:
             f"Returns: i={i} is a FORWARD return, which is look-ahead inside a "
             "signal. Use a negative i for a trailing return, or Lead() if you "
             "are building the target of a study.")
-    return px / px.shift(-i) - 1.0
+    return prices / prices.shift(-i) - 1.0
 
 
 def LogReturns(px: pd.DataFrame) -> pd.DataFrame:
@@ -456,11 +459,11 @@ ALL_OPS: dict[str, Op] = {o.name: o for o in [
     Op(InstStdev, _TS, [("n", int, 20)], hint="Each name's own volatility over the last n days. The usual denominator for risk-scaling."),
     Op(InstSkew, _TS, [("n", int, 60)], hint="Skewness of each name's last n days. Lottery-like names score high."),
     Op(InstCount, _TS, [("n", int, 20)], hint='How many of the last n days actually had data. Use it to drop names with thin history.'),
-    Op(InstSum, _TS, [("n", int, 20)], hint="Total over each name's last n days. InstSum(5, Returns(px)) is last week's return."),
+    Op(InstSum, _TS, [("n", int, 20)], hint="Total over each name's last n days. InstSum(5, Returns(c)) is last week's return."),
     Op(InstRank, _TS, [("n", int, 60)], hint="Where today sits inside this name's OWN last n days, 0 to 1. Asks 'unusual for this stock?'"),
     Op(InstZscore, _TS, [("n", int, 60)], hint='How many of its own standard deviations today is from its own mean. Comparable across names.'),
     Op(ForwardFill, _TS, [("limit", int, 5)], hint='Carry the last value forward, at most n days. Bounded so a dead name does not become a permanent position.'),
-    Op(Returns, _TS, [("i", int, -1)], hint='Return over |i| periods; i is negative for trailing. Returns(px) is one day, Returns(px, -21) a month. Positive i is a forward return and is refused.'),
+    Op(Returns, _TS, [("i", int, -1)], hint='Return over |i| periods; i is negative for trailing. Returns(c) is one day, Returns(c, -21) a month. Positive i is a forward return and is refused.'),
     Op(LogReturns, _TS, hint='Log change. Adds up cleanly over time, unlike plain returns.'),
 
     Op(Rank, _XS, hint='Rank every name against the OTHER NAMES on the same day, 0 to 1. The cross-sectional workhorse.'),

@@ -94,7 +94,7 @@ def test_expression_matches_what_is_actually_computed(env):
         "steps": [{"op": "InstRank", "params": {"n": 20}},
                   {"op": "Demean"}, {"op": "LongShortBalance"}]})
     assert pipe.expression() == \
-        "LongShortBalance(Demean(InstRank(20, Returns(px))))"
+        "LongShortBalance(Demean(InstRank(20, Returns(c))))"
 
     sig, _ = pl.run_pipeline(pipe, sources, px)
     manual = ops.LongShortBalance(ops.Demean(ops.InstRank(20, sources["returns"])))

@@ -57,11 +57,11 @@
 
   /* ---------------- expression from blocks ---------------- */
 
-  var MATRIX_FIRST = { GrossScale: 1, Pow: 1 };
+  var MATRIX_FIRST = { GrossScale: 1, Pow: 1, Returns: 1 };
 
   function chainExpression() {
     var src = $('source').value;
-    var e = src === 'close' ? 'px' : (src === 'returns' ? 'Returns(px)' : src);
+    var e = src === 'returns' ? 'Returns(c)' : src;
     steps.forEach(function (s) {
       var nums = Object.keys(s.params || {}).map(function (k) { return s.params[k]; });
       var args = MATRIX_FIRST[s.op] ? [e].concat(nums) : nums.concat([e]);

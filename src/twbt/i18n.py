@@ -44,8 +44,8 @@ UI: dict[str, dict[str, str]] = {
     "steps":           {"en": "steps", "zh": "個步驟"},
     "what_you_write":  {"en": "What you can write", "zh": "可以寫什麼"},
     "sources_are":     {"en": "Sources", "zh": "資料來源"},
-    "arith_note":      {"en": "Arithmetic + - * / and parentheses work on matrices, so Returns(px) / InstStdev(20, Returns(px)) is a volatility-scaled return.",
-                        "zh": "加減乘除與括號都可用於矩陣，所以 Returns(px) / InstStdev(20, Returns(px)) 就是波動度調整後的報酬。"},
+    "arith_note":      {"en": "Arithmetic + - * / and parentheses work on matrices, so Returns(c) / InstStdev(20, Returns(c)) is a volatility-scaled return.",
+                        "zh": "加減乘除與括號都可用於矩陣，所以 Returns(c) / InstStdev(20, Returns(c)) 就是波動度調整後的報酬。"},
     "settings":        {"en": "Settings", "zh": "設定"},
     "exec_lag":        {"en": "execution lag", "zh": "執行延遲"},
     "lag_1":           {"en": "1 session (tradable)", "zh": "1 個交易日（可執行）"},
@@ -287,13 +287,13 @@ OP_HINT_ZH: dict[str, str] = {
     "InstMean": "每檔股票自己最近 n 天的平均，用來平滑雜訊。",
     "InstStdev": "每檔股票自己最近 n 天的波動度，風險調整常用的分母。",
     "InstSkew": "每檔股票最近 n 天的偏態，像樂透的股票分數高。",
-    "InstSum": "每檔股票最近 n 天的加總。InstSum(5, Returns(px)) 就是上週報酬。",
+    "InstSum": "每檔股票最近 n 天的加總。InstSum(5, Returns(c)) 就是上週報酬。",
     "InstCount": "最近 n 天實際有資料的天數，用來剔除資料太少的股票。",
     "InstRank": "今天在「這檔股票自己」最近 n 天中的位置，0 到 1。問的是「對這檔來說異常嗎？」",
     "InstZscore": "今天距離自己平均幾個標準差，可跨股票比較。",
     "InstBeta": "每檔股票對大盤的滾動 beta。基準傳入矩陣即可，會取其橫斷面平均當大盤。",
     "ForwardFill": "把最後一個值往後補，最多 n 天。有上限，避免已下市的股票變成永久部位。",
-    "Returns": "|i| 期的報酬率，i 為負代表回看。Returns(px) 是一日，Returns(px, -21) 是一個月。正的 i 是未來報酬，會被拒絕。",
+    "Returns": "|i| 期的報酬率，i 為負代表回看。Returns(c) 是一日，Returns(c, -21) 是一個月。正的 i 是未來報酬，會被拒絕。",
     "LogReturns": "對數報酬，跨時間可直接相加。",
     "Rank": "把每一天的所有股票互相比較後排名，0 到 1。橫斷面最常用的運算子。",
     "Demean": "減掉當天所有股票的平均，去掉大盤走勢，只留下相對強弱。",
@@ -332,3 +332,50 @@ def op_hint(name: str, english: str, lang: str) -> str:
     if pick(lang) == "zh":
         return OP_HINT_ZH.get(name, english)
     return english
+
+# Source descriptions. These used to render in English on both pages, which was
+# the one place the 繁中 toggle leaked. The keys match ``pipeline.SOURCES``.
+SOURCE_DESC = {
+    "c":          {"en": "close price, as traded — NOT dividend-adjusted",
+                   "zh": "收盤價，成交價格 — 未還原除權息"},
+    "o":          {"en": "open price", "zh": "開盤價"},
+    "h":          {"en": "high price", "zh": "最高價"},
+    "l":          {"en": "low price", "zh": "最低價"},
+    "v":          {"en": "volume, in shares", "zh": "成交股數"},
+    "turnover":   {"en": "traded value in NT$", "zh": "成交金額（新台幣）"},
+    "returns":    {"en": "one-day return of the close", "zh": "收盤價的一日報酬"},
+    "amihud":     {"en": "illiquidity: |return| / turnover",
+                   "zh": "非流動性指標：|報酬| / 成交金額"},
+    "high_low":   {"en": "daily range as a fraction of close",
+                   "zh": "當日振幅占收盤價比例"},
+    "shares_out": {"en": "shares outstanding (TPEX names only)",
+                   "zh": "流通股數（僅上櫃有資料）"},
+}
+
+# Named so the page can say why, rather than leaving a reader to guess that the
+# field simply was not thought of.
+SOURCE_ABSENT = {
+    "adj_c": {"en": "adjusted close — not available: no dividend or ex-date "
+                    "series is fetched, so no adjusted series can be built. "
+                    "`c` is the traded close.",
+              "zh": "還原收盤價 — 無此資料：本專案未取得股利與除權息日期，"
+                    "因此無法建立還原價格序列。`c` 為實際成交收盤價。"},
+}
+
+
+def source_desc(key: str, lang: str = "en") -> str:
+    """Translated description for a source, falling back to the raw text."""
+    from twbt import pipeline as pl
+    entry = SOURCE_DESC.get(key)
+    if entry is None:
+        return pl.SOURCES.get(key, key)
+    return entry.get(lang, entry["en"])
+
+
+def sources_for(lang: str = "en") -> dict[str, str]:
+    from twbt import pipeline as pl
+    return {k: source_desc(k, lang) for k in pl.SOURCES}
+
+
+def absent_for(lang: str = "en") -> dict[str, str]:
+    return {k: v.get(lang, v["en"]) for k, v in SOURCE_ABSENT.items()}

@@ -77,7 +77,7 @@
     <div id="pane-code" class="pane" hidden>
       <div class="editor-wrap">
         <textarea id="code" class="editor" spellcheck="false" rows="7"
-                  placeholder="GrossScale(LongShortBalance(Rank(Neg(InstSum(5, Returns(px))))))"></textarea>
+                  placeholder="GrossScale(LongShortBalance(Rank(Neg(InstSum(5, Returns(c))))))"></textarea>
       </div>
       <div id="codestatus" class="codestatus"></div>
       <details class="refbox">
@@ -86,6 +86,9 @@
         <table class="srctable"><tbody>
         {% for key, desc in sources.items() %}
           <tr><td><code>{{ key }}</code></td><td>{{ desc }}</td></tr>
+        {% endfor %}
+        {% for key, why in absent.items() %}
+          <tr class="absent"><td><code>{{ key }}</code></td><td>{{ why }}</td></tr>
         {% endfor %}
         </tbody></table>
         <p class="hint">{{ T('arith_note') }}</p>

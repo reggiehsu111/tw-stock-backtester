@@ -158,12 +158,14 @@ edit window parameters in place. Double-click a palette entry to append it. Hove
 operator shows its signature and a one-line description of what it does. The canvas draws
 a linear chain, which covers most signals.
 
-**Code.** Type the expression directly:
+**Code.** Type the expression directly. A price matrix is named by its field, the same
+codes the research vocabulary uses — `c` close, `o` open, `h` high, `l` low, `v` volume —
+so `Returns(c, -21)` reads as "the trailing one-month return of the close":
 
 ```
-GrossScale(LongShortBalance(Rank(Neg(InstSum(5, Returns(px))))))
-Rank(Div(Returns(px), InstStdev(20, Returns(px))))
-LongShortBalance(Rank(Returns(px) / InstStdev(20, Returns(px))))
+GrossScale(LongShortBalance(Rank(Neg(InstSum(5, Returns(c))))))
+Rank(Div(Returns(c), InstStdev(20, Returns(c))))
+LongShortBalance(Rank(Returns(c) / InstStdev(20, Returns(c))))
 ```
 
 Arithmetic (`+ - * /`) works on matrices, so expressions can **branch** — a ratio has two
@@ -176,8 +178,16 @@ The editor validates as you type, against names and arity rather than syntax alo
 ```
 Rnk(returns)   -> unknown operator 'Rnk' — did you mean 'Rank'? (at column 1)
 Lag(returns)   -> Lag takes 2 argument(s), got 1. Signature: Lag(n, mx)
-Rank(bananas)  -> unknown source 'bananas'. Available: amihud, close, high_low, px, …
+Rank(bananas)  -> unknown source 'bananas'. Available: amihud, c, h, high_low, l, …
+Returns(-21)   -> Returns needs a matrix … so write Returns(c, -21)
+Returns(adj_c) -> adj_c is not available here: adjusted close — needs a dividend and
+                  ex-date series, which this project does not fetch.
 ```
+
+The last one is deliberate. `adj_c` is the right thing to ask for and it is genuinely
+absent, so it is named in the reference table with the reason rather than falling through
+to "unknown source" — and it is *not* aliased to `c`, which would quietly answer a
+question about adjusted prices with unadjusted ones.
 
 **It is parsed, never `eval`'d.** The grammar has numbers, whitelisted names and five
 arithmetic symbols — no attribute access, no indexing, no subscripting. There is nothing

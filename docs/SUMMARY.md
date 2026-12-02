@@ -43,7 +43,7 @@ multiple-testing bar.
 Compose 35 matrix operators as drag-and-drop blocks or as a typed expression:
 
 ```
-GrossScale(LongShortBalance(Rank(Neg(InstSum(5, Returns(px))))))
+GrossScale(LongShortBalance(Rank(Neg(InstSum(5, Returns(c))))))
 ```
 
 25 panels come back in about 2.6 s, including the diagnostics that answer
@@ -99,7 +99,9 @@ it is fetched one session at a time, about 35 minutes for three years. Progress
 is checkpointed. **You do not need to run it:** the committed fixture holds the
 same three years and `--fixture` serves everything offline.
 
-**Prices are the traded close, not adjusted for dividends or rights.** TWSE 收盤價
+**Prices are the traded close, not adjusted for dividends or rights.** The expression
+language names price fields `c`, `o`, `h`, `l`, `v`; there is deliberately no `adj_c`, and
+asking for one returns the reason rather than an alias to the unadjusted close. TWSE 收盤價
 and TPEX 收盤 are what printed on the day. A return computed from them therefore
 includes the mechanical ex-date drop as though it were a price move: in Taiwan,
 dividends are concentrated in July to September and yields run 3-4%, so an
@@ -131,7 +133,7 @@ size-dependence. It prices one contract or one unit of notional.
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest                    # 293 tests, no network needed
+pytest                    # 301 tests, no network needed
 twbt web --fixture        # -> http://127.0.0.1:8000
 ```
 

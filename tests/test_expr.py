@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from twbt import expr, ops
+from twbt import expr, ops, pipeline as pl
 
 IDX = pd.bdate_range("2023-01-02", periods=400)
 COLS = [f"{i:04d}" for i in range(1101, 1161)]
@@ -22,8 +22,11 @@ def sources():
     px = pd.DataFrame(
         100 * np.exp(np.cumsum(rng.normal(0, 0.02, (len(IDX), len(COLS))), axis=0)),
         index=IDX, columns=COLS)
-    return {"px": px, "close": px, "returns": px.pct_change(),
-            "turnover": pd.DataFrame(1e7, index=IDX, columns=COLS)}
+    # built through the real source builder, so these tests see exactly the
+    # names the page offers -- including the legacy aliases it still accepts
+    return pl.build_sources(
+        px=px, vol=px * 1000, amount=pd.DataFrame(1e7, index=IDX, columns=COLS),
+        high=px * 1.01, low=px * 0.99, open_=px.shift(1))
 
 
 # --------------------------------------------------------------------------- #
@@ -228,7 +231,7 @@ def test_an_operator_given_only_numbers_says_what_to_write(sources):
     """
     with pytest.raises(expr.ExprError, match="needs a matrix"):
         expr.run("Returns(-21)", sources)
-    with pytest.raises(expr.ExprError, match=r"Returns\(px"):
+    with pytest.raises(expr.ExprError, match=r"Returns\(c"):
         expr.run("Returns(-21)", sources)
 
 
@@ -236,3 +239,54 @@ def test_returns_horizon_works_through_the_expression_editor(sources):
     got = expr.run("Returns(px, -21)", sources)
     want = sources["px"] / sources["px"].shift(21) - 1.0
     pd.testing.assert_frame_equal(got, want)
+
+
+def test_field_codes_resolve(sources):
+    """`c` is the close, and the other OHLCV codes resolve to their own field.
+
+    The user-facing vocabulary is the field name, not an alias. `Returns(c)`
+    says which price it is a return of; the `px` it replaced said nothing, and
+    left a reader unsure whether it was even a matrix.
+    """
+    for code in ("c", "o", "h", "l", "v"):
+        if code in sources:
+            out = expr.evaluate(expr.parse(f"Rank({code})"), sources)
+            assert out.shape == sources[code].shape
+
+
+def test_c_is_the_close(sources):
+    assert sources["c"] is sources["close"]
+
+
+def test_legacy_names_still_resolve(sources):
+    """px/close/volume keep working, so nothing already written breaks."""
+    a = expr.evaluate(expr.parse("Returns(px, -5)"), sources)
+    b = expr.evaluate(expr.parse("Returns(c, -5)"), sources)
+    pd.testing.assert_frame_equal(a, b)
+
+
+def test_aliases_are_not_advertised(sources):
+    """An unknown name lists field codes, and does not re-offer `px`.
+
+    Accepting a legacy spelling and teaching it are different things.
+    """
+    with pytest.raises(expr.ExprError) as e:
+        expr.evaluate(expr.parse("Rank(bananas)"), sources)
+    msg = str(e.value)
+    assert "c," in msg and "px" not in msg and "close" not in msg
+
+
+def test_adj_c_explains_why_it_is_absent(sources):
+    """Asking for an adjusted close gets the reason, not 'did you mean c?'.
+
+    The data genuinely has no dividend series. A typo suggestion would imply
+    the field exists under another name, and aliasing it to the unadjusted
+    close would be a quiet lie about what the numbers are.
+    """
+    for name in ("adj_c", "adj_close"):
+        with pytest.raises(expr.ExprError) as e:
+            expr.evaluate(expr.parse(f"Returns({name}, -21)"), sources)
+        msg = str(e.value)
+        assert "not available" in msg
+        assert "dividend" in msg
+        assert "did you mean" not in msg

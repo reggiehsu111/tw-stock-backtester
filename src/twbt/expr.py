@@ -2,9 +2,9 @@
 
 This is what the code editor in the builder accepts:
 
-    GrossScale(LongShortBalance(Rank(Neg(InstSum(5, Returns(px))))))
-    Rank(Div(Returns(px), InstStdev(20, Returns(px))))
-    LongShortBalance(Rank(-InstSum(5, Returns(px)) * InstRank(60, turnover)))
+    GrossScale(LongShortBalance(Rank(Neg(InstSum(5, Returns(c))))))
+    Rank(Div(Returns(c), InstStdev(20, Returns(c))))
+    LongShortBalance(Rank(-InstSum(5, Returns(c)) * InstRank(60, turnover)))
 
 Three reasons it is a hand-written parser and not ``eval``.
 
@@ -282,6 +282,27 @@ def _bind(fn, name: str, args: list, pos: int):
     return args
 
 
+def _missing_source(name: str, pos: int, available) -> ExprError:
+    """The error for a name that is not a source.
+
+    Split out because one case deserves a real answer rather than a list of
+    near-misses: ``adj_c`` is a reasonable thing to ask for, and the reason it
+    is absent is a property of the data rather than a typo. See
+    ``pipeline.SOURCES_UNAVAILABLE``.
+    """
+    from twbt.pipeline import SOURCE_ALIASES, SOURCES_UNAVAILABLE
+    if name in SOURCES_UNAVAILABLE:
+        return ExprError(f"{name} is not available here: "
+                         f"{SOURCES_UNAVAILABLE[name]}", pos)
+    # The legacy spellings still resolve, but listing them here would re-offer
+    # `px` to the reader as though it were the name to learn. Suggest and list
+    # canonical names only.
+    canon = sorted(n for n in available if n not in SOURCE_ALIASES)
+    return ExprError(
+        f"unknown source {name!r}{_suggest(name, canon)}. "
+        f"Available: {', '.join(canon)}", pos)
+
+
 def evaluate(node, sources: dict[str, pd.DataFrame]):
     """Evaluate an AST against the available source matrices."""
     if isinstance(node, Num):
@@ -289,9 +310,7 @@ def evaluate(node, sources: dict[str, pd.DataFrame]):
 
     if isinstance(node, Ref):
         if node.name not in sources:
-            raise ExprError(
-                f"unknown source {node.name!r}{_suggest(node.name, sources)}. "
-                f"Available: {', '.join(sorted(sources))}", node.pos)
+            raise _missing_source(node.name, node.pos, sources)
         return sources[node.name]
 
     if isinstance(node, Neg):
@@ -341,7 +360,8 @@ def evaluate(node, sources: dict[str, pd.DataFrame]):
             raise ExprError(
                 f"{node.name} needs a matrix, and got only numbers. Data is "
                 f"explicit here -- there is no active dataset -- so write "
-                f"{node.name}(px{', ' + ', '.join(str(a) for a in args) if args else ''}).",
+                f"{node.name}(c{', ' + ', '.join(str(a) for a in args) if args else ''}) "
+                f"-- 'c' is the close, and o/h/l/v are the other fields.",
                 node.pos)
         try:
             result = op.fn(*args)
@@ -368,9 +388,7 @@ def validate(node, source_names) -> None:
         return
     if isinstance(node, Ref):
         if node.name not in source_names:
-            raise ExprError(
-                f"unknown source {node.name!r}{_suggest(node.name, source_names)}. "
-                f"Available: {', '.join(sorted(source_names))}", node.pos)
+            raise _missing_source(node.name, node.pos, source_names)
         return
     if isinstance(node, Neg):
         validate(node.operand, source_names)
